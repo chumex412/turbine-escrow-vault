@@ -23,4 +23,14 @@ pub mod turbine_escrow_vault {
         ctx.accounts.deposit(deposit_amount)?;
         Ok(())
     }
+
+    pub fn take(ctx: Context<Taker>) -> Result<()> {
+        ctx.accounts.deposit()?;
+
+        ctx.accounts.withdraw_and_close()
+    }
+
+    pub fn refund(ctx: Context<Refund>) -> Result<()> {
+        ctx.accounts.refund()
+    }
 }

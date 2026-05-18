@@ -1,13 +1,15 @@
 use anchor_lang::prelude::*;
 use anchor_spl::{
     associated_token::AssociatedToken,
-    token_interface::{transfer_checked, Mint, TokenAccount, TokenInterface, TransferChecked},
+    token_interface::{
+        close_account, transfer_checked, CloseAccount, Mint, TokenAccount, TokenInterface,
+        TransferChecked,
+    },
 };
 
 use crate::{Escrow, ESCROW_SEED};
 
 #[derive(Accounts)]
-#[instruction(seeds:u64)]
 pub struct Refund<'info> {
     #[account(mut)]
     pub maker: Signer<'info>,
@@ -33,7 +35,7 @@ pub struct Refund<'info> {
     #[account(
         mut,
         close = maker,
-        seeds = [ESCROW_SEED, maker.key().as_ref(), &seeds.to_le_bytes().as_ref()],
+        seeds = [ESCROW_SEED, maker.key().as_ref(), escrow.seed.to_le_bytes().as_ref()],
         bump,
         has_one = mint_a,
         has_one = mint_b
@@ -78,6 +80,19 @@ impl<'info> Refund<'info> {
             signer_seeds,
         );
 
-        transfer_checked(cpi_context, escrow.received_amount, self.mint_a.decimals)
+        transfer_checked(cpi_context, escrow.received_amount, self.mint_a.decimals)?;
+
+        let cpi_close_account = CloseAccount {
+            account: self.vault.to_account_info(),
+            destination: self.maker.to_account_info(),
+            authority: self.escrow.to_account_info(),
+        };
+
+        let cpi_close_context = CpiContext::new_with_signer(
+            self.token_program.to_account_info(),
+            cpi_close_account,
+            signer_seeds,
+        );
+        close_account(cpi_close_context)
     }
 }
